@@ -1,0 +1,153 @@
+00:00 +0: loading C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/assistance_request_model_test.dart
+00:00 +0: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/assistance_request_model_test.dart: AssistanceRequest Model toMap produces correct map
+00:00 +1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/assistance_request_model_test.dart: AssistanceRequest Model fromMap creates correct AssistanceRequest
+00:00 +2: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/assistance_request_model_test.dart: AssistanceRequest Model fromMap handles missing optional fields
+00:00 +3: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/assistance_request_model_test.dart: RequestStatus all status labels are correct
+00:00 +4: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/assistance_request_model_test.dart: RequestStatus serialization all statuses serialize correctly
+00:00 +5: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/diagnosis_model_test.dart: Diagnosis Model toMap produces correct map
+00:00 +6: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/diagnosis_model_test.dart: Diagnosis Model fromMap creates correct Diagnosis
+00:00 +7: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/diagnosis_model_test.dart: Diagnosis Model fromMap handles missing fields gracefully
+00:00 +8: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/diagnosis_model_test.dart: DiagnosisSeverity severityLabel returns correct emoji labels
+00:00 +9: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/service_provider_model_test.dart: ServiceProvider Model toMap produces correct map
+00:00 +10: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/service_provider_model_test.dart: ServiceProvider Model fromMap creates correct ServiceProvider
+00:00 +11: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/service_provider_model_test.dart: ServiceProvider Model fromMap handles missing fields gracefully
+00:00 +12: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/service_provider_model_test.dart: ServiceProvider.distanceFrom distance from same point is approximately 0
+00:00 +13: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/service_provider_model_test.dart: ServiceProvider.distanceFrom distance between Nairobi points is reasonable
+00:01 +14: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: AppUser Model toMap produces correct map
+00:01 +15: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: AppUser Model fromMap creates correct AppUser
+00:01 +16: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: AppUser Model fromMap handles missing fields gracefully
+00:01 +17: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: UserRole Serialization driver role serializes to "driver"
+00:01 +18: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: UserRole Serialization mechanic role serializes to "mechanic"
+00:01 +19: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: UserRole Serialization admin role serializes to "admin"
+00:01 +20: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: UserRole Serialization fromMap correctly parses mechanic role
+00:01 +21: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: UserRole Serialization fromMap correctly parses admin role
+00:01 +22: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/user_model_test.dart: AppUser.copyWith copies with modified fields
+00:01 +23: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/vehicle_model_test.dart: Vehicle Model toMap produces correct map
+00:01 +24: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/vehicle_model_test.dart: Vehicle Model fromMap creates correct Vehicle
+00:01 +25: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/vehicle_model_test.dart: Vehicle Model fromMap handles missing optional fields
+00:01 +26: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/vehicle_model_test.dart: Vehicle Model fromMap uses defaults for missing required fields
+00:01 +27: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/vehicle_model_test.dart: Vehicle displayName Corolla display name is correct
+00:01 +28: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/models/vehicle_model_test.dart: Vehicle displayName RAV4 display name is correct
+00:01 +29: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService Initialization model should be ready after initialization
+00:02 +30: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/widget_test.dart: App launches and shows splash screen
+00:02 +31: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/widget_test.dart: App launches and shows splash screen
+══╡ EXCEPTION CAUGHT BY WIDGETS LIBRARY ╞═══════════════════════════════════════════════════════════
+The following FirebaseException was thrown building LoginScreen(dirty, dependencies:
+[_InheritedProviderScope<AuthService?>], state: _LoginScreenState#355b9):
+[core/no-app] No Firebase App '[DEFAULT]' has been created - call Firebase.initializeApp()
+
+The relevant error-causing widget was:
+  LoginScreen
+  LoginScreen:file:///C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/lib/config/app_routes.dart:31:34
+
+When the exception was thrown, this was the stack:
+#0      MethodChannelFirebase.app (package:firebase_core_platform_interface/src/method_channel/method_channel_firebase.dart:190:5)
+#1      Firebase.app (package:firebase_core/src/firebase.dart:79:41)
+#2      FirebaseAuth.instance (package:firebase_auth/src/firebase_auth.dart:38:47)
+#3      new AuthService (package:roadside_assist/services/auth_service.dart:8:43)
+#4      RoadAssistApp.build.<anonymous closure> (package:roadside_assist/main.dart:42:47)
+#5      _CreateInheritedProviderState.value (package:provider/src/inherited_provider.dart:749:36)
+#6      _InheritedProviderScopeElement.value (package:provider/src/inherited_provider.dart:603:33)
+#7      Provider.of (package:provider/src/provider.dart:337:37)
+#8      _LoginScreenState.build (package:roadside_assist/screens/auth/login_screen.dart:68:34)
+#9      StatefulElement.build (package:flutter/src/widgets/framework.dart:5841:27)
+#10     ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5733:15)
+#11     StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5892:11)
+#12     Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#13     ComponentElement._firstBuild (package:flutter/src/widgets/framework.dart:5715:5)
+#14     StatefulElement._firstBuild (package:flutter/src/widgets/framework.dart:5883:11)
+#15     ComponentElement.mount (package:flutter/src/widgets/framework.dart:5709:5)
+...     Normal element mounting (154 frames)
+#169    Element.inflateWidget (package:flutter/src/widgets/framework.dart:4555:16)
+#170    MultiChildRenderObjectElement.inflateWidget (package:flutter/src/widgets/framework.dart:7178:36)
+#171    Element.updateChild (package:flutter/src/widgets/framework.dart:4020:18)
+#172    Element.updateChildren (package:flutter/src/widgets/framework.dart:4217:11)
+#173    MultiChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7211:17)
+#174    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#175    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#176    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5892:11)
+#177    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#178    StatefulElement.update (package:flutter/src/widgets/framework.dart:5917:5)
+#179    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#180    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#181    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#182    ProxyElement.update (package:flutter/src/widgets/framework.dart:6059:5)
+#183    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#184    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#185    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#186    ProxyElement.update (package:flutter/src/widgets/framework.dart:6059:5)
+#187    _InheritedNotifierElement.update (package:flutter/src/widgets/inherited_notifier.dart:108:11)
+#188    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#189    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#190    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5892:11)
+#191    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#192    StatefulElement.update (package:flutter/src/widgets/framework.dart:5917:5)
+#193    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#194    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#195    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#196    ProxyElement.update (package:flutter/src/widgets/framework.dart:6059:5)
+#197    _InheritedNotifierElement.update (package:flutter/src/widgets/inherited_notifier.dart:108:11)
+#198    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#199    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#200    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5892:11)
+#201    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#202    StatefulElement.update (package:flutter/src/widgets/framework.dart:5917:5)
+#203    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#204    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#205    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5892:11)
+#206    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#207    StatefulElement.update (package:flutter/src/widgets/framework.dart:5917:5)
+#208    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#209    SingleChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7034:14)
+#210    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#211    SingleChildRenderObjectElement.update (package:flutter/src/widgets/framework.dart:7034:14)
+#212    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#213    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#214    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#215    ProxyElement.update (package:flutter/src/widgets/framework.dart:6059:5)
+#216    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#217    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#218    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#219    ProxyElement.update (package:flutter/src/widgets/framework.dart:6059:5)
+#220    Element.updateChild (package:flutter/src/widgets/framework.dart:3998:15)
+#221    ComponentElement.performRebuild (package:flutter/src/widgets/framework.dart:5756:16)
+#222    StatefulElement.performRebuild (package:flutter/src/widgets/framework.dart:5892:11)
+#223    Element.rebuild (package:flutter/src/widgets/framework.dart:5445:7)
+#224    BuildScope._tryRebuild (package:flutter/src/widgets/framework.dart:2704:15)
+#225    BuildScope._flushDirtyElements (package:flutter/src/widgets/framework.dart:2762:11)
+#226    BuildOwner.buildScope (package:flutter/src/widgets/framework.dart:3066:18)
+#227    AutomatedTestWidgetsFlutterBinding.drawFrame (package:flutter_test/src/binding.dart:1495:19)
+#228    RendererBinding._handlePersistentFrameCallback (package:flutter/src/rendering/binding.dart:482:5)
+#229    SchedulerBinding._invokeFrameCallback (package:flutter/src/scheduler/binding.dart:1442:15)
+#230    SchedulerBinding.handleDrawFrame (package:flutter/src/scheduler/binding.dart:1355:9)
+#231    AutomatedTestWidgetsFlutterBinding.pump.<anonymous closure> (package:flutter_test/src/binding.dart:1340:9)
+#234    TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#235    AutomatedTestWidgetsFlutterBinding.pump (package:flutter_test/src/binding.dart:1329:27)
+#236    WidgetTester.pumpAndSettle.<anonymous closure> (package:flutter_test/src/widget_tester.dart:720:23)
+#239    TestAsyncUtils.guard (package:flutter_test/src/test_async_utils.dart:74:41)
+#240    WidgetTester.pumpAndSettle (package:flutter_test/src/widget_tester.dart:713:27)
+#241    main.<anonymous closure> (file:///C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/widget_test.dart:14:18)
+<asynchronous suspension>
+#242    testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:193:15)
+<asynchronous suspension>
+#243    TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1064:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 5 frames from dart:async and package:stack_trace)
+
+════════════════════════════════════════════════════════════════════════════════════════════════════
+00:03 +31 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Empty Input returns "No symptoms provided" for empty list
+00:03 +31 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/widget_test.dart: App launches and shows splash screen [E]
+  Test failed. See exception logs above.
+  The test description was: App launches and shows splash screen
+  
+00:03 +32 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Battery Symptoms battery symptoms predict Battery Failure
+00:03 +33 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Brake Symptoms brake symptoms predict Brake System Issue
+00:04 +34 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Engine Overheating overheating symptoms map to critical severity
+00:04 +35 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Transmission transmission symptoms predict Transmission Problem
+00:05 +36 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Tire/Suspension tire symptoms predict Tire/Suspension Issue
+00:05 +37 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — HVAC AC symptom predicts HVAC/Comfort System
+00:06 +38 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Oil System oil symptoms predict Oil System Problem
+00:06 +39 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Output Structure result has correct vehicleId and driverId
+00:07 +40 -1: C:/Users/user/.gemini/antigravity/scratch/roadside_assist/flutter_app/test/services/ml_service_test.dart: MLService.runDiagnosis — Output Structure confidence score is between 0 and 1
+00:08 +41 -1: Some tests failed.

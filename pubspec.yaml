@@ -1,0 +1,48 @@
+name: roadside_assist
+description: "AI-Based Roadside Assistance Mobile Application Using GIS"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.7.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  # Firebase
+  firebase_core: ^3.12.1
+  firebase_auth: ^5.5.2
+  cloud_firestore: ^5.6.6
+  firebase_storage: ^12.0.0
+  # File picker for RDB uploads
+  file_picker: ^8.0.0
+  # State Management
+  provider: ^6.1.2
+  # Location
+  geolocator: ^13.0.2
+  geocoding: ^3.0.0
+  # UUID
+  uuid: ^4.5.1
+  # URL launcher
+  url_launcher: ^6.3.1
+  # Intl for date formatting
+  intl: ^0.20.2
+  # Shared preferences for local storage
+  shared_preferences: ^2.3.4
+  # Google Fonts
+  google_fonts: ^6.2.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+  mockito: ^5.4.4
+  build_runner: ^2.4.13
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/
+    - assets/icons/
