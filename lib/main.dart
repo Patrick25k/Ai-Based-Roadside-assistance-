@@ -13,7 +13,7 @@ import 'services/demo_data_service.dart';
 /// ✅ Firebase Integration Ready
 /// For Firebase: Ensure firebase_options.dart is configured with your project credentials
 /// For Demo Mode: Remove Firebase initialization code below
-const bool useFirebase = false; // Set to true when Firebase is configured
+const bool useFirebase = true; // Set to true when Firebase is configured
 
 /// AI-Based Roadside Assistance Mobile Application
 ///

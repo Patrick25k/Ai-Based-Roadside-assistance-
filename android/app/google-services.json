@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "495434125318",
+    "project_id": "roadsidefinal",
+    "storage_bucket": "roadsidefinal.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:495434125318:android:70776db3f12ed96d393387",
+        "android_client_info": {
+          "package_name": "com.roadsideassist.roadside_assist"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCgP9UWMdvq87rNLczAPkAdkJtgfpth9PU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

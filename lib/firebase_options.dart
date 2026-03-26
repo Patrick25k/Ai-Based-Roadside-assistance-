@@ -5,14 +5,16 @@
 // Get these from: Firebase Console > Project Settings > Google Services
 
 import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 class DefaultFirebaseOptions {
+  /// Uses your Android project config for web/desktop dev runs. For production web,
+  /// add a Web app in Firebase Console and run `flutterfire configure`, or paste
+  /// the web `appId` into a dedicated [web] [FirebaseOptions] below.
   static FirebaseOptions get currentPlatform {
-    // Return based on detected platform
-    if (identical(0, 0.0)) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web platform yet.',
-      );
+    if (kIsWeb) {
+      return android;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -20,30 +22,20 @@ class DefaultFirebaseOptions {
       case TargetPlatform.iOS:
         return ios;
       case TargetPlatform.macOS:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for macos platform yet.',
-        );
       case TargetPlatform.windows:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for windows platform yet.',
-        );
       case TargetPlatform.linux:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for linux platform yet.',
-        );
+        return android;
       default:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions are not supported for this platform.',
-        );
+        return android;
     }
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'YOUR_ANDROID_API_KEY', // From Firebase Console
-    appId: '1:YOUR_PROJECT_NUMBER:android:YOUR_APP_ID', // Format: 1:{PROJECT_NUMBER}:android:{APP_ID}
-    messagingSenderId: 'YOUR_PROJECT_NUMBER', // Project number from Firebase Console
-    projectId: 'your-firebase-project-id', // Project ID from Firebase Console
-    storageBucket: 'your-firebase-project-id.appspot.com', // Storage bucket from Firebase Console
+    apiKey: 'AIzaSyCgP9UWMdvq87rNLczAPkAdkJtgfpth9PU',
+    appId: '1:495434125318:android:70776db3f12ed96d393387',
+    messagingSenderId: '495434125318',
+    projectId: 'roadsidefinal',
+    storageBucket: 'roadsidefinal.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -52,9 +44,6 @@ class DefaultFirebaseOptions {
     messagingSenderId: 'YOUR_PROJECT_NUMBER', // Project number from Firebase Console
     projectId: 'your-firebase-project-id', // Project ID from Firebase Console
     storageBucket: 'your-firebase-project-id.appspot.com', // Storage bucket from Firebase Console
-    iosBundleId: 'com.roadsideassist.roadside_assist',
+    iosBundleId: 'com.roadsideassist.roadsideAssist',
   );
 }
-
-import 'dart:io' show Platform;
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;

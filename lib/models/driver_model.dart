@@ -2,7 +2,10 @@ import 'user_model.dart';
 
 /// Driver-specific data model extending AppUser functionality.
 class Driver extends AppUser {
+  /// Vehicle make / brand (e.g. Toyota, Honda).
   final String vehicleType;
+  /// Body style (e.g. Sedan, SUV).
+  final String vehicleBodyType;
   final String licensePlateNumber;
   final String? vehicleModel;
   final String? vehicleColor;
@@ -18,6 +21,7 @@ class Driver extends AppUser {
     required String displayName,
     required String phoneNumber,
     required this.vehicleType,
+    this.vehicleBodyType = '',
     required this.licensePlateNumber,
     this.vehicleModel,
     this.vehicleColor,
@@ -52,6 +56,7 @@ class Driver extends AppUser {
       displayName: map['displayName'] ?? '',
       phoneNumber: map['phoneNumber'] ?? '',
       vehicleType: map['vehicleType'] ?? '',
+      vehicleBodyType: map['vehicleBodyType'] as String? ?? '',
       licensePlateNumber: map['licensePlateNumber'] ?? '',
       vehicleModel: map['vehicleModel'],
       vehicleColor: map['vehicleColor'],
@@ -74,6 +79,7 @@ class Driver extends AppUser {
     final baseMap = super.toMap();
     baseMap.addAll({
       'vehicleType': vehicleType,
+      'vehicleBodyType': vehicleBodyType,
       'licensePlateNumber': licensePlateNumber,
       'vehicleModel': vehicleModel,
       'vehicleColor': vehicleColor,
@@ -89,6 +95,7 @@ class Driver extends AppUser {
   /// Create a copy with updated driver-specific fields.
   Driver copyAsDriver({
     String? vehicleType,
+    String? vehicleBodyType,
     String? licensePlateNumber,
     String? vehicleModel,
     String? vehicleColor,
@@ -104,6 +111,7 @@ class Driver extends AppUser {
       displayName: displayName,
       phoneNumber: phoneNumber,
       vehicleType: vehicleType ?? this.vehicleType,
+      vehicleBodyType: vehicleBodyType ?? this.vehicleBodyType,
       licensePlateNumber: licensePlateNumber ?? this.licensePlateNumber,
       vehicleModel: vehicleModel ?? this.vehicleModel,
       vehicleColor: vehicleColor ?? this.vehicleColor,

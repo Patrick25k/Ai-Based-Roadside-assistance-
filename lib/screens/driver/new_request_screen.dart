@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:provider/provider.dart';
 import '../../config/app_theme.dart';
 import '../../services/location_service.dart';
@@ -25,6 +27,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   
   String? _locationDescription;
   Position? _currentPosition;
+  LatLng? _mapPick;
+  GoogleMapController? _mapController;
   bool _isLoading = false;
   String? _errorMessage;
   
@@ -39,15 +43,37 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
 
   @override
   void dispose() {
+    _mapController?.dispose();
     _descriptionController.dispose();
     super.dispose();
+  }
+
+  LatLng? get _effectivePick {
+    if (_mapPick != null) return _mapPick;
+    if (_currentPosition != null) {
+      return LatLng(_currentPosition!.latitude, _currentPosition!.longitude);
+    }
+    return null;
   }
 
   Future<void> _getCurrentLocation() async {
     setState(() => _isLoading = true);
     try {
       final position = await LocationService().getCurrentPosition();
-      setState(() => _currentPosition = position);
+      setState(() {
+        _currentPosition = position;
+        if (position != null) {
+          _mapPick = LatLng(position.latitude, position.longitude);
+        }
+      });
+      if (position != null) {
+        await _mapController?.animateCamera(
+          CameraUpdate.newLatLngZoom(
+            LatLng(position.latitude, position.longitude),
+            15,
+          ),
+        );
+      }
     } catch (e) {
       setState(() => _errorMessage = 'Failed to get location: $e');
     } finally {
@@ -84,9 +110,10 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
   }
 
   Future<void> _submitRequest() async {
-    if (!_formKey.currentState!.validate() || _currentPosition == null) {
+    final pick = _effectivePick;
+    if (!_formKey.currentState!.validate() || pick == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all required fields')),
+        const SnackBar(content: Text('Please fill all required fields and location')),
       );
       return;
     }
@@ -101,8 +128,8 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
         id: '', // Firestore generates
         driverId: uid,
         description: _descriptionController.text,
-        latitude: _currentPosition!.latitude,
-        longitude: _currentPosition!.longitude,
+        latitude: pick.latitude,
+        longitude: pick.longitude,
         locationDescription: _locationDescription ?? '',
         createdAt: DateTime.now(),
         diagnosisId: _diagnosisResult?.id,
@@ -181,20 +208,68 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Current Location',
+                          'Current location',
                           style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             color: Colors.white,
                           ),
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Drag the pin or tap the map to adjust where help should meet you.',
+                          style: GoogleFonts.inter(
+                            color: AppTheme.textMuted,
+                            fontSize: 12,
+                          ),
+                        ),
                         const SizedBox(height: 12),
+                        if (_effectivePick != null && !kIsWeb)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: SizedBox(
+                              height: 200,
+                              child: GoogleMap(
+                                initialCameraPosition: CameraPosition(
+                                  target: _effectivePick!,
+                                  zoom: 15,
+                                ),
+                                myLocationEnabled: true,
+                                markers: {
+                                  Marker(
+                                    markerId: const MarkerId('req'),
+                                    position: _effectivePick!,
+                                    draggable: true,
+                                    onDragEnd: (latLng) {
+                                      setState(() => _mapPick = latLng);
+                                    },
+                                  ),
+                                },
+                                onTap: (latLng) {
+                                  setState(() => _mapPick = latLng);
+                                },
+                                onMapCreated: (c) => _mapController = c,
+                              ),
+                            ),
+                          ),
+                        if (kIsWeb && _effectivePick != null)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Map picker is available in the Android/iOS app. Coordinates: '
+                              '${_effectivePick!.latitude.toStringAsFixed(5)}, ${_effectivePick!.longitude.toStringAsFixed(5)}',
+                              style: GoogleFonts.inter(
+                                color: AppTheme.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
                         if (_currentPosition != null)
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '📍 ${_currentPosition!.latitude.toStringAsFixed(4)}, ${_currentPosition!.longitude.toStringAsFixed(4)}',
+                                '📍 ${_effectivePick?.latitude.toStringAsFixed(4)}, ${_effectivePick?.longitude.toStringAsFixed(4)}',
                                 style: GoogleFonts.inter(
                                   color: AppTheme.textLight,
                                   fontSize: 14,
@@ -202,7 +277,7 @@ class _NewRequestScreenState extends State<NewRequestScreen> {
                               ),
                               const SizedBox(height: 12),
                               GradientButton(
-                                label: 'Refresh Location',
+                                label: 'Refresh location',
                                 icon: Icons.location_on,
                                 onPressed: _getCurrentLocation,
                                 isLoading: _isLoading,

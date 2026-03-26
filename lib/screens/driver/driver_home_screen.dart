@@ -8,7 +8,9 @@ import '../../services/sms_service.dart';
 import '../../services/firestore_service.dart';
 import '../../models/assistance_request_model.dart';
 import '../../models/diagnosis_model.dart';
+import '../../models/driver_model.dart';
 import '../../models/user_model.dart';
+import '../../services/location_service.dart';
 import '../../widgets/common_widgets.dart';
 
 /// Driver home screen with quick actions and status overview.
@@ -55,6 +57,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   : _buildProfileTab(auth),
         ),
       ),
+      floatingActionButton: _currentIndex == 2
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () =>
+                  Navigator.pushNamed(context, AppRoutes.newRequest),
+              backgroundColor: AppTheme.primaryColor,
+              icon: const Icon(Icons.add_road, color: Colors.white),
+              label: Text(
+                'New request',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -92,14 +109,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                     ),
                   ],
                 ),
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.primaryGradient,
-                    shape: BoxShape.circle,
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => setState(() => _currentIndex = 2),
+                    borderRadius: BorderRadius.circular(24),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.primaryGradient,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.person, color: Colors.white),
+                    ),
                   ),
-                  child: const Icon(Icons.person, color: Colors.white),
                 ),
               ],
             ),
@@ -174,9 +198,17 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                   ),
                 ),
                 TextButton(
-                  onPressed: () => setState(() => _currentIndex = 1),
-                  child: Text('View All', 
-                    style: GoogleFonts.inter(color: AppTheme.primaryColor, fontSize: 13)),
+                  onPressed: () => Navigator.pushNamed(
+                    context,
+                    AppRoutes.diagnosisHistory,
+                  ),
+                  child: Text(
+                    'View all',
+                    style: GoogleFonts.inter(
+                      color: AppTheme.primaryColor,
+                      fontSize: 13,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -218,27 +250,38 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                 return Column(
                   children: recent.map((d) => Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: GlassCard(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          Icon(
-                            d.severity == DiagnosisSeverity.critical ? Icons.dangerous : Icons.warning_amber,
-                            color: _getSeverityColor(d.severity),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () => Navigator.pushNamed(
+                          context,
+                          AppRoutes.diagnosisHistory,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        child: GlassCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Row(
+                            children: [
+                              Icon(
+                                d.severity == DiagnosisSeverity.critical ? Icons.dangerous : Icons.warning_amber,
+                                color: _getSeverityColor(d.severity),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(d.predictedIssue, 
+                                        style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
+                                    Text(d.createdAt.toString().split('.')[0], 
+                                        style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 12)),
+                                  ],
+                                ),
+                              ),
+                              const Icon(Icons.chevron_right, color: AppTheme.textMuted, size: 20),
+                            ],
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(d.predictedIssue, 
-                                    style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600)),
-                                Text(d.createdAt.toString().split('.')[0], 
-                                    style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 12)),
-                              ],
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   )).toList(),
@@ -361,14 +404,28 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.all(20),
-          child: Text(
-            'Activity History',
-            style: GoogleFonts.inter(
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Activity',
+                  style: GoogleFonts.inter(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () =>
+                    Navigator.pushNamed(context, AppRoutes.newRequest),
+                icon: const Icon(Icons.add_circle_outline, size: 18),
+                label: const Text('New request'),
+                style: TextButton.styleFrom(foregroundColor: AppTheme.primaryColor),
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -400,6 +457,21 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
                         style: GoogleFonts.inter(
                           color: AppTheme.textMuted.withValues(alpha: 0.6),
                           fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      FilledButton.icon(
+                        onPressed: () =>
+                            Navigator.pushNamed(context, AppRoutes.newRequest),
+                        icon: const Icon(Icons.add_road),
+                        label: const Text('Create assistance request'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppTheme.primaryColor,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 14,
+                          ),
                         ),
                       ),
                     ],
@@ -520,10 +592,108 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
             ),
           ),
           const SizedBox(height: 32),
-          _buildProfileOption(Icons.directions_car, 'My Vehicles'),
-          _buildProfileOption(Icons.history, 'Diagnosis History'),
-          _buildProfileOption(Icons.settings, 'Settings'),
-          _buildProfileOption(Icons.help_outline, 'Help & FAQ'),
+          _buildProfileOption(
+            Icons.directions_car,
+            'My vehicles',
+            onTap: () => _showMyVehiclesDialog(context, user),
+          ),
+          _buildProfileOption(
+            Icons.history,
+            'Diagnosis history',
+            onTap: () => Navigator.pushNamed(context, AppRoutes.diagnosisHistory),
+          ),
+          _buildProfileOption(
+            Icons.settings,
+            'Settings',
+            onTap: () {
+              showModalBottomSheet<void>(
+                context: context,
+                backgroundColor: AppTheme.bgDarkSecondary,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                ),
+                builder: (ctx) {
+                  var notifyOn = true;
+                  return StatefulBuilder(
+                    builder: (context, setModal) {
+                      return Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Settings',
+                              style: GoogleFonts.inter(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                'Request status notifications',
+                                style: GoogleFonts.inter(color: Colors.white),
+                              ),
+                              subtitle: Text(
+                                'Show in-app reminders for active jobs',
+                                style: GoogleFonts.inter(
+                                  color: AppTheme.textMuted,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              value: notifyOn,
+                              onChanged: (v) => setModal(() => notifyOn = v),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Tip: enable location for accurate SOS and maps.',
+                              style: GoogleFonts.inter(
+                                color: AppTheme.textMuted,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Done'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
+          _buildProfileOption(
+            Icons.help_outline,
+            'Help & FAQ',
+            onTap: () {
+              showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Help'),
+                  content: const Text(
+                    'Use Quick Actions for diagnosis, finding a mechanic, or emergency SMS. '
+                    'For urgent danger, contact local emergency services.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('OK'),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
           const SizedBox(height: 24),
           GlassCard(
             child: ListTile(
@@ -543,12 +713,62 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
-  Widget _buildProfileOption(IconData icon, String label) {
+  void _showMyVehiclesDialog(BuildContext context, AppUser? user) {
+    if (user is Driver) {
+      final d = user;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Your vehicle'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Plate: ${d.licensePlateNumber}', style: GoogleFonts.inter()),
+                const SizedBox(height: 8),
+                Text('Make: ${d.vehicleType}', style: GoogleFonts.inter()),
+                if (d.vehicleBodyType.isNotEmpty)
+                  Text('Type: ${d.vehicleBodyType}', style: GoogleFonts.inter()),
+                if (d.vehicleModel != null && d.vehicleModel!.isNotEmpty)
+                  Text('Model: ${d.vehicleModel}', style: GoogleFonts.inter()),
+                if (d.vehicleColor != null && d.vehicleColor!.isNotEmpty)
+                  Text('Color: ${d.vehicleColor}', style: GoogleFonts.inter()),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('My vehicles'),
+        content: const Text('Sign in as a driver to see saved vehicle details.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileOption(IconData icon, String label, {VoidCallback? onTap}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GlassCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: ListTile(
+          onTap: onTap,
           leading: Icon(icon, color: AppTheme.primaryLight),
           title: Text(label,
               style: GoogleFonts.inter(color: Colors.white, fontSize: 15)),
@@ -588,15 +808,29 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
     );
   }
 
-  void _sendEmergencySMS() {
+  Future<void> _sendEmergencySMS() async {
     final sms = SmsService();
     final auth = Provider.of<AuthService>(context, listen: false);
+    final u = auth.currentUser;
+    String vehicleInfo = 'Vehicle info not specified';
+    if (u is Driver) {
+      vehicleInfo =
+          '${u.vehicleType} ${u.vehicleBodyType.isNotEmpty ? "(${u.vehicleBodyType}) " : ""}plate ${u.licensePlateNumber}';
+    }
+    double lat = u?.latitude ?? 0.0;
+    double lng = u?.longitude ?? 0.0;
+    final pos = await LocationService().getCurrentPosition();
+    if (pos != null) {
+      lat = pos.latitude;
+      lng = pos.longitude;
+    }
     sms.sendEmergencyRequest(
-      driverName: auth.currentUser?.displayName ?? 'Unknown',
-      vehicleInfo: 'Vehicle info not specified',
-      latitude: auth.currentUser?.latitude ?? 0.0,
-      longitude: auth.currentUser?.longitude ?? 0.0,
+      driverName: u?.displayName ?? 'Unknown',
+      vehicleInfo: vehicleInfo,
+      latitude: lat,
+      longitude: lng,
     );
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Opening SMS app...', style: GoogleFonts.inter()),
@@ -608,5 +842,11 @@ class _DriverHomeScreenState extends State<DriverHomeScreen>
   void _dialUSSD() {
     final sms = SmsService();
     sms.dialUssd(SmsService.ussdCode);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Opening dialer…', style: GoogleFonts.inter()),
+        backgroundColor: AppTheme.infoColor,
+      ),
+    );
   }
 }

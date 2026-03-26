@@ -1,10 +1,15 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../../config/app_theme.dart';
+
 import '../../config/app_routes.dart';
+import '../../config/app_theme.dart';
 import '../../services/auth_service.dart';
 import '../../utils/validation_utils.dart';
+import '../../widgets/common_widgets.dart';
 
 /// Mechanic registration form screen.
 /// Requires RDB certificate (PDF) upload for verification.
@@ -23,11 +28,15 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
   final _emailController = TextEditingController();
   final _garageNameController = TextEditingController();
   final _yearsController = TextEditingController();
+  final _passwordController = TextEditingController();
+  final _confirmPasswordController = TextEditingController();
 
   bool _isLoading = false;
+  bool _obscurePassword = true;
   String? _selectedSpecialization;
   String? _selectedCertificateName;
   String? _selectedCertificateUrl;
+  String? _certificateLocalPath;
 
   final specializations = [
     'Engine Repair',
@@ -47,24 +56,28 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
     _emailController.dispose();
     _garageNameController.dispose();
     _yearsController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
     super.dispose();
   }
 
   Future<void> _selectPDFFile() async {
-    // TODO: Implement file picker
-    // In production, use file_picker package:
-    // final result = await FilePicker.platform.pickFiles(
-    //   type: FileType.custom,
-    //   allowedExtensions: ['pdf'],
-    // );
-    // if (result != null) {
-    //   setState(() {
-    //     _selectedCertificateName = result.files.first.name;
-    //     _selectedCertificateUrl = result.files.first.path;
-    //   });
-    // }
+    final auth = Provider.of<AuthService>(context, listen: false);
+    if (!auth.isDemoMode) {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf'],
+      );
+      if (result != null && result.files.single.path != null) {
+        setState(() {
+          _certificateLocalPath = result.files.single.path;
+          _selectedCertificateName = result.files.single.name;
+          _selectedCertificateUrl = null;
+        });
+      }
+      return;
+    }
 
-    // For demo:
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -80,6 +93,7 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
               setState(() {
                 _selectedCertificateName = 'rdb_certificate.pdf';
                 _selectedCertificateUrl = 'gs://bucket/certificates/demo.pdf';
+                _certificateLocalPath = null;
               });
               Navigator.pop(context);
             },
@@ -98,26 +112,39 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
       return;
     }
 
-    if (_selectedCertificateUrl == null || _selectedCertificateName == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('RDB Certificate is required')),
-      );
-      return;
+    final auth = Provider.of<AuthService>(context, listen: false);
+    if (auth.isDemoMode) {
+      if (_selectedCertificateUrl == null || _selectedCertificateName == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('RDB Certificate is required')),
+        );
+        return;
+      }
+    } else {
+      if (_certificateLocalPath == null || _selectedCertificateName == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Please select a PDF certificate')),
+        );
+        return;
+      }
     }
 
     setState(() => _isLoading = true);
 
     try {
-      final auth = Provider.of<AuthService>(context, listen: false);
       final mechanic = await auth.registerMechanic(
         fullName: _fullNameController.text.trim(),
         phoneNumber: _phoneController.text.trim(),
         garageName: _garageNameController.text.trim(),
         specialization: _selectedSpecialization ?? specializations.first,
         yearsOfExperience: int.tryParse(_yearsController.text) ?? 0,
-        rdbCertificateUrl: _selectedCertificateUrl!,
         rdbCertificateName: _selectedCertificateName!,
+        password: _passwordController.text,
         email: _emailController.text.trim().isEmpty ? null : _emailController.text.trim(),
+        certificateFile: auth.isDemoMode || _certificateLocalPath == null
+            ? null
+            : File(_certificateLocalPath!),
+        rdbCertificateUrl: auth.isDemoMode ? _selectedCertificateUrl : null,
       );
 
       if (mechanic != null && mounted) {
@@ -164,13 +191,29 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
 
   @override
   Widget build(BuildContext context) {
+    const mechanicAccent = AppTheme.accentColor;
+
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Colors.transparent,
+        backgroundColor: mechanicAccent.withValues(alpha: 0.12),
         elevation: 0,
-        title: Text(
-          'Mechanic Registration',
-          style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600),
+        iconTheme: const IconThemeData(color: Colors.white),
+        title: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: mechanicAccent.withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(Icons.handyman_rounded, color: mechanicAccent, size: 20),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              'Workshop sign-up',
+              style: GoogleFonts.inter(color: Colors.white, fontWeight: FontWeight.w600),
+            ),
+          ],
         ),
       ),
       body: Container(
@@ -183,9 +226,8 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Title
                   Text(
-                    'Professional Registration',
+                    'Register as a mechanic / workshop',
                     style: GoogleFonts.inter(
                       fontSize: 24,
                       fontWeight: FontWeight.w700,
@@ -194,39 +236,48 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Provide your professional details (requires verification)',
+                    'This form is not for drivers. You must upload an RDB registration certificate (PDF).',
                     style: GoogleFonts.inter(
                       fontSize: 14,
+                      height: 1.35,
                       color: AppTheme.textMuted,
                     ),
                   ),
-                  const SizedBox(height: 24),
-
-                  // Warning Notice
+                  const SizedBox(height: 20),
                   Container(
+                    width: double.infinity,
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.warningColor.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: AppTheme.warningColor),
+                      color: AppTheme.warningColor.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: AppTheme.warningColor.withValues(alpha: 0.45)),
                     ),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Icon(Icons.info, color: AppTheme.warningColor),
-                        const SizedBox(width: 12),
+                        const Icon(Icons.verified_user_outlined, color: AppTheme.warningColor, size: 20),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Your account will be reviewed before activation',
-                            style: GoogleFonts.inter(
-                              color: Colors.white,
-                              fontSize: 13,
-                            ),
+                            'Admin approval required before you can sign in. '
+                            'Drivers should use the driver registration — not this screen.',
+                            style: GoogleFonts.inter(color: Colors.white70, fontSize: 12, height: 1.35),
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(height: 24),
+
+                  Text(
+                    'Personal & account',
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: mechanicAccent,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
                   // Full Name
                   _buildFormField(
@@ -251,24 +302,77 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
                   ),
                   const SizedBox(height: 16),
 
-                  // Email (Optional)
                   _buildFormField(
                     controller: _emailController,
-                    label: 'Email (Optional)',
+                    label: 'Email',
                     hint: 'mechanic@garage.com',
                     icon: Icons.email,
                     keyboardType: TextInputType.emailAddress,
                     validator: (value) {
-                      if (value == null || value.isEmpty) return null;
+                      if (value == null || value.isEmpty) {
+                        return 'Email is required';
+                      }
                       return ValidationUtils.validateEmail(value);
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _buildFormField(
+                    controller: _passwordController,
+                    label: 'Password',
+                    hint: 'At least 6 characters',
+                    icon: Icons.lock_outline,
+                    obscureText: _obscurePassword,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscurePassword ? Icons.visibility : Icons.visibility_off,
+                        color: AppTheme.textMuted,
+                      ),
+                      onPressed: () =>
+                          setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Password is required';
+                      }
+                      if (value.length < 6) {
+                        return 'Use at least 6 characters';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  _buildFormField(
+                    controller: _confirmPasswordController,
+                    label: 'Confirm password',
+                    hint: 'Repeat password',
+                    icon: Icons.lock_outline,
+                    obscureText: _obscurePassword,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return 'Confirm your password';
+                      }
+                      if (value != _passwordController.text) {
+                        return 'Passwords do not match';
+                      }
+                      return null;
                     },
                   ),
                   const SizedBox(height: 24),
 
+                  Text(
+                    'Workshop profile',
+                    style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: mechanicAccent,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
                   // Garage Name
                   _buildFormField(
                     controller: _garageNameController,
-                    label: 'Garage Name',
+                    label: 'Garage name',
                     hint: 'John\'s Auto Repair',
                     icon: Icons.business,
                     validator: (value) {
@@ -322,94 +426,134 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
                   ),
                   const SizedBox(height: 24),
 
-                  // RDB Certificate Upload
                   Text(
-                    'RDB Certificate (PDF) *',
+                    'RDB certificate',
                     style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: mechanicAccent,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: _selectPDFFile,
+                  GlassCard(
+                    padding: const EdgeInsets.all(16),
                     child: Container(
-                      padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: _selectedCertificateName != null
-                              ? AppTheme.successColor
-                              : AppTheme.borderColor,
+                              ? AppTheme.successColor.withValues(alpha: 0.8)
+                              : mechanicAccent.withValues(alpha: 0.45),
                           width: 2,
                         ),
-                        borderRadius: BorderRadius.circular(12),
-                        color: AppTheme.surfaceDark,
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(
-                            _selectedCertificateName != null
-                                ? Icons.check_circle
-                                : Icons.upload_file,
-                            color: _selectedCertificateName != null
-                                ? AppTheme.successColor
-                                : AppTheme.primaryColor,
-                            size: 32,
+                          Row(
+                            children: [
+                              Icon(Icons.picture_as_pdf_rounded, color: mechanicAccent, size: 22),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Rwanda Development Board (RDB) certificate *',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 12),
-                          if (_selectedCertificateName == null)
-                            Column(
-                              children: [
-                                Text(
-                                  'Tap to upload PDF certificate',
-                                  style: GoogleFonts.inter(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Upload a PDF of your RDB business registration or mechanic certification. '
+                            'This is not required for drivers.',
+                            style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 12, height: 1.35),
+                          ),
+                          const SizedBox(height: 14),
+                          GestureDetector(
+                            onTap: _selectPDFFile,
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                color: AppTheme.surfaceDark,
+                                border: Border.all(
+                                  color: _selectedCertificateName != null
+                                      ? AppTheme.successColor
+                                      : Colors.white24,
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'PDF files only, max 10MB',
-                                  style: GoogleFonts.inter(
-                                    color: AppTheme.textMuted,
-                                    fontSize: 12,
+                              ),
+                              child: Column(
+                                children: [
+                                  Icon(
+                                    _selectedCertificateName != null
+                                        ? Icons.check_circle
+                                        : Icons.upload_file,
+                                    color: _selectedCertificateName != null
+                                        ? AppTheme.successColor
+                                        : mechanicAccent,
+                                    size: 32,
                                   ),
-                                ),
-                              ],
-                            )
-                          else
-                            Column(
-                              children: [
-                                Text(
-                                  '✅ File Selected',
-                                  style: GoogleFonts.inter(
-                                    color: AppTheme.successColor,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _selectedCertificateName!,
-                                  style: GoogleFonts.inter(
-                                    color: Colors.white,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                                  const SizedBox(height: 12),
+                                  if (_selectedCertificateName == null)
+                                    Column(
+                                      children: [
+                                        Text(
+                                          'Tap to upload PDF',
+                                          style: GoogleFonts.inter(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'PDF only · max 10MB',
+                                          style: GoogleFonts.inter(
+                                            color: AppTheme.textMuted,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  else
+                                    Column(
+                                      children: [
+                                        Text(
+                                          'File selected',
+                                          style: GoogleFonts.inter(
+                                            color: AppTheme.successColor,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          _selectedCertificateName!,
+                                          style: GoogleFonts.inter(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
                             ),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
 
-                  // Register Button
                   SizedBox(
                     width: double.infinity,
                     height: 56,
                     child: PrimaryButton(
-                      text: _isLoading ? 'Submitting...' : 'Submit for Review',
+                      text: _isLoading ? 'Submitting…' : 'Submit workshop application',
                       onPressed: _isLoading ? null : _registerMechanic,
                       isLoading: _isLoading,
                     ),
@@ -444,6 +588,8 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
     required String hint,
     required IconData icon,
     TextInputType keyboardType = TextInputType.text,
+    bool obscureText = false,
+    Widget? suffixIcon,
     String? Function(String?)? validator,
   }) {
     return Column(
@@ -461,10 +607,12 @@ class _MechanicRegistrationScreenState extends State<MechanicRegistrationScreen>
         TextFormField(
           controller: controller,
           keyboardType: keyboardType,
+          obscureText: obscureText,
           validator: validator,
           decoration: InputDecoration(
             hintText: hint,
             prefixIcon: Icon(icon, color: AppTheme.primaryColor),
+            suffixIcon: suffixIcon,
             filled: true,
             fillColor: AppTheme.surfaceDark,
             border: OutlineInputBorder(

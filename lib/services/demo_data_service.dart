@@ -302,6 +302,13 @@ class DemoDataService {
     ).asBroadcastStream();
   }
 
+  /// All requests (admin dashboard), sorted newest first; updates when demo data changes.
+  Stream<List<AssistanceRequest>> streamAllRequests() async* {
+    yield List<AssistanceRequest>.from(_requests)
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    yield* _requestsController.stream;
+  }
+
   Future<String> createRequest(AssistanceRequest request) async {
     final id = 'req-${DateTime.now().millisecondsSinceEpoch}';
     _requests.add(request.copyWith(id: id));

@@ -68,7 +68,18 @@ class _JobBoardScreenState extends State<JobBoardScreen> {
                 IconButton(
                   icon: const Icon(Icons.notifications_outlined,
                       color: Colors.white),
-                  onPressed: () {},
+                  tooltip: 'Notifications',
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          'Job alerts can be enabled in Profile → App settings.',
+                          style: GoogleFonts.inter(),
+                        ),
+                        backgroundColor: AppTheme.primaryColor,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

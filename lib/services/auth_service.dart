@@ -1,11 +1,15 @@
-import 'package:flutter/foundation.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:io';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import '../models/user_model.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
 import '../models/driver_model.dart';
 import '../models/mechanic_model.dart';
+import '../models/user_model.dart';
+import '../config/admin_registration_config.dart';
 import 'demo_data_service.dart';
+import 'storage_service.dart';
 
 /// Authentication service supporting both Firebase Auth and demo mode.
 ///
@@ -88,6 +92,78 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Register a new **admin** account (invite code required; see [AdminRegistrationConfig]).
+  Future<AppUser?> registerAdmin({
+    required String email,
+    required String password,
+    required String displayName,
+    required String phoneNumber,
+    required String inviteCode,
+  }) async {
+    final trimmedInvite = inviteCode.trim();
+    if (trimmedInvite != AdminRegistrationConfig.inviteToken) {
+      throw Exception('Invalid admin invite code');
+    }
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      if (isDemoMode) {
+        return await _demoRegister(
+          email: email,
+          displayName: displayName,
+          phoneNumber: phoneNumber,
+          role: UserRole.admin,
+        );
+      }
+
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: email.trim(), password: password);
+      final uid = credential.user!.uid;
+      final now = DateTime.now();
+
+      final userData = <String, dynamic>{
+        'uid': uid,
+        'email': email.trim(),
+        'displayName': displayName,
+        'phoneNumber': phoneNumber,
+        'role': UserRole.admin.name,
+        'profileImageUrl': '',
+        'latitude': 0.0,
+        'longitude': 0.0,
+        'isAvailable': true,
+        'createdAt': now.toIso8601String(),
+        'registrationInviteToken': AdminRegistrationConfig.inviteToken,
+      };
+
+      await FirebaseFirestore.instance.collection('users').doc(uid).set(userData);
+
+      await FirebaseFirestore.instance.collection('users').doc(uid).update({
+        'registrationInviteToken': FieldValue.delete(),
+      });
+
+      final snap =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final data = snap.data();
+      if (data == null) {
+        throw Exception('User document missing after registration');
+      }
+
+      _currentUser = AppUser.fromMap(data, uid);
+      return _currentUser;
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Firebase auth error: ${e.code} - ${e.message}');
+      throw Exception('Registration failed: ${e.message}');
+    } catch (e) {
+      debugPrint('registerAdmin error: $e');
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   /// Quick demo login by role.
   Future<AppUser?> demoLoginAs(UserRole role) async {
     _isLoading = true;
@@ -117,6 +193,9 @@ class AuthService extends ChangeNotifier {
 
   /// Sign out the current user.
   Future<void> signOut() async {
+    if (!isDemoMode) {
+      await FirebaseAuth.instance.signOut();
+    }
     _currentUser = null;
     notifyListeners();
   }
@@ -131,13 +210,23 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Toggle mechanic availability.
+  /// Toggle mechanic availability (persists to Firestore when not in demo mode).
   Future<void> toggleAvailability() async {
     if (_currentUser == null) return;
-    _currentUser = _currentUser!.copyWith(
-      isAvailable: !_currentUser!.isAvailable,
-    );
+    final next = !_currentUser!.isAvailable;
+    _currentUser = _currentUser!.copyWith(isAvailable: next);
     notifyListeners();
+
+    if (!isDemoMode) {
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(_currentUser!.uid)
+            .update({'isAvailable': next});
+      } catch (e) {
+        debugPrint('toggleAvailability Firestore: $e');
+      }
+    }
   }
 
   // ─── Demo Mode Implementations ────────────────────────────────
@@ -204,7 +293,10 @@ class AuthService extends ChangeNotifier {
             .collection('drivers')
             .doc(credential.user!.uid)
             .get();
-        user = Driver.fromMap({'uid': credential.user!.uid, ...userData, ...?driverDoc.data()});
+        user = Driver.fromMap(
+          {'uid': credential.user!.uid, ...userData, ...?driverDoc.data()},
+          credential.user!.uid,
+        );
       } else if (role == UserRole.mechanic) {
         final mechanicDoc = await FirebaseFirestore.instance
             .collection('mechanics')
@@ -218,7 +310,10 @@ class AuthService extends ChangeNotifier {
           throw Exception('Your account is awaiting approval. Please try again later.');
         }
         
-        user = Mechanic.fromMap({'uid': credential.user!.uid, ...userData, ...mechanicData});
+        user = Mechanic.fromMap(
+          {'uid': credential.user!.uid, ...userData, ...mechanicData},
+          credential.user!.uid,
+        );
       } else {
         user = AppUser.fromMap(userData, credential.user!.uid);
       }
@@ -383,9 +478,12 @@ class AuthService extends ChangeNotifier {
     required String fullName,
     required String phoneNumber,
     required String vehicleType,
+    required String vehicleBodyType,
     required String licensePlateNumber,
+    required String password,
     String? email,
     String? vehicleModel,
+    String? vehicleColor,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -401,8 +499,10 @@ class AuthService extends ChangeNotifier {
         displayName: fullName,
         phoneNumber: phoneNumber,
         vehicleType: vehicleType,
+        vehicleBodyType: vehicleBodyType,
         licensePlateNumber: licensePlateNumber,
         vehicleModel: vehicleModel,
+        vehicleColor: vehicleColor,
         createdAt: now,
       );
 
@@ -411,42 +511,60 @@ class AuthService extends ChangeNotifier {
         return driver;
       }
 
-      // Save to Firestore
-      final driverData = driver.toMap();
+      final trimmedEmail = (email ?? '').trim();
+      if (trimmedEmail.isEmpty) {
+        throw Exception('Email is required');
+      }
+      if (password.length < 6) {
+        throw Exception('Password must be at least 6 characters');
+      }
+
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: trimmedEmail, password: password);
+      final uid = credential.user!.uid;
 
       // Create user document
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(driverId)
-          .set({
-            'uid': driverId,
-            'email': driverEmail,
-            'displayName': fullName,
-            'phoneNumber': phoneNumber,
-            'role': 'driver',
-            'profileImageUrl': '',
-            'latitude': 0.0,
-            'longitude': 0.0,
-            'isAvailable': true,
-            'createdAt': now.toIso8601String(),
-          });
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'uid': uid,
+        'email': trimmedEmail,
+        'displayName': fullName,
+        'phoneNumber': phoneNumber,
+        'role': 'driver',
+        'profileImageUrl': '',
+        'latitude': 0.0,
+        'longitude': 0.0,
+        'isAvailable': true,
+        'createdAt': now.toIso8601String(),
+      });
 
       // Create driver-specific document
-      await FirebaseFirestore.instance
-          .collection('drivers')
-          .doc(driverId)
-          .set({
-            'vehicleType': vehicleType,
-            'licensePlateNumber': licensePlateNumber,
-            'vehicleModel': vehicleModel,
-            'diagnosisHistory': [],
-            'totalRequests': 0,
-            'averageRating': 0.0,
-            'createdAt': now.toIso8601String(),
-          });
+      await FirebaseFirestore.instance.collection('drivers').doc(uid).set({
+        'vehicleType': vehicleType,
+        'vehicleBodyType': vehicleBodyType,
+        'licensePlateNumber': licensePlateNumber,
+        'vehicleModel': vehicleModel,
+        'vehicleColor': vehicleColor,
+        'diagnosisHistory': [],
+        'totalRequests': 0,
+        'averageRating': 0.0,
+        'createdAt': now.toIso8601String(),
+      });
 
-      _currentUser = driver;
-      return driver;
+      final registered = Driver(
+        uid: uid,
+        email: trimmedEmail,
+        displayName: fullName,
+        phoneNumber: phoneNumber,
+        vehicleType: vehicleType,
+        vehicleBodyType: vehicleBodyType,
+        licensePlateNumber: licensePlateNumber,
+        vehicleModel: vehicleModel,
+        vehicleColor: vehicleColor,
+        createdAt: now,
+      );
+
+      _currentUser = registered;
+      return registered;
     } catch (e) {
       debugPrint('Register driver error: $e');
       rethrow;
@@ -466,10 +584,12 @@ class AuthService extends ChangeNotifier {
     required String garageName,
     required String specialization,
     required int yearsOfExperience,
-    required String rdbCertificateUrl,
     required String rdbCertificateName,
+    required String password,
     String? email,
     List<String> serviceAreas = const [],
+    File? certificateFile,
+    String? rdbCertificateUrl,
   }) async {
     _isLoading = true;
     notifyListeners();
@@ -479,80 +599,106 @@ class AuthService extends ChangeNotifier {
       final mechanicId = 'mechanic_${now.millisecondsSinceEpoch}';
       final mechanicEmail = email ?? '$fullName@garage.local'.toLowerCase();
 
+      if (isDemoMode) {
+        final url = rdbCertificateUrl ?? '';
+        final mechanic = Mechanic(
+          uid: mechanicId,
+          email: mechanicEmail,
+          displayName: fullName,
+          phoneNumber: phoneNumber,
+          garageName: garageName,
+          specialization: specialization,
+          yearsOfExperience: yearsOfExperience,
+          rdbCertificateUrl: url,
+          rdbCertificateName: rdbCertificateName,
+          approvalStatus: MechanicApprovalStatus.pending,
+          createdAt: now,
+          serviceAreas: serviceAreas,
+        );
+        return mechanic;
+      }
+
+      final trimmedEmail = (email ?? '').trim();
+      if (trimmedEmail.isEmpty) {
+        throw Exception('Email is required');
+      }
+      if (password.length < 6) {
+        throw Exception('Password must be at least 6 characters');
+      }
+      if (certificateFile == null || !await certificateFile.exists()) {
+        throw Exception('PDF certificate file is required');
+      }
+
+      final credential = await FirebaseAuth.instance
+          .createUserWithEmailAndPassword(email: trimmedEmail, password: password);
+      final uid = credential.user!.uid;
+
+      final certificateUrl = await StorageService().uploadRDBCertificate(
+        mechanicId: uid,
+        certificateFile: certificateFile,
+        fileName: rdbCertificateName,
+      );
+
+      await FirebaseFirestore.instance.collection('users').doc(uid).set({
+        'uid': uid,
+        'email': trimmedEmail,
+        'displayName': fullName,
+        'phoneNumber': phoneNumber,
+        'role': 'mechanic',
+        'profileImageUrl': '',
+        'latitude': 0.0,
+        'longitude': 0.0,
+        'isAvailable': false,
+        'createdAt': now.toIso8601String(),
+      });
+
+      await FirebaseFirestore.instance.collection('mechanics').doc(uid).set({
+        'garageName': garageName,
+        'specialization': specialization,
+        'yearsOfExperience': yearsOfExperience,
+        'rdbCertificateUrl': certificateUrl,
+        'rdbCertificateName': rdbCertificateName,
+        'approvalStatus': 'pending',
+        'rejectionReason': null,
+        'approvedAt': null,
+        'jobHistory': [],
+        'totalJobsCompleted': 0,
+        'averageRating': 0.0,
+        'serviceAreas': serviceAreas,
+        'createdAt': now.toIso8601String(),
+      });
+
+      await FirebaseFirestore.instance.collection('approval_queue').doc(uid).set({
+        'mechanicId': uid,
+        'displayName': fullName,
+        'phoneNumber': phoneNumber,
+        'garageName': garageName,
+        'specialization': specialization,
+        'yearsOfExperience': yearsOfExperience,
+        'rdbCertificateName': rdbCertificateName,
+        'rdbCertificateUrl': certificateUrl,
+        'approvalStatus': 'pending',
+        'createdAt': now.toIso8601String(),
+        'reviewedAt': null,
+        'reviewedBy': null,
+      });
+
+      await FirebaseAuth.instance.signOut();
+
       final mechanic = Mechanic(
-        uid: mechanicId,
-        email: mechanicEmail,
+        uid: uid,
+        email: trimmedEmail,
         displayName: fullName,
         phoneNumber: phoneNumber,
         garageName: garageName,
         specialization: specialization,
         yearsOfExperience: yearsOfExperience,
-        rdbCertificateUrl: rdbCertificateUrl,
+        rdbCertificateUrl: certificateUrl,
         rdbCertificateName: rdbCertificateName,
         approvalStatus: MechanicApprovalStatus.pending,
         createdAt: now,
         serviceAreas: serviceAreas,
       );
-
-      if (isDemoMode) {
-        return mechanic;
-      }
-
-      // Save to Firestore
-      // Create user document
-      await FirebaseFirestore.instance
-          .collection('users')
-          .doc(mechanicId)
-          .set({
-            'uid': mechanicId,
-            'email': mechanicEmail,
-            'displayName': fullName,
-            'phoneNumber': phoneNumber,
-            'role': 'mechanic',
-            'profileImageUrl': '',
-            'latitude': 0.0,
-            'longitude': 0.0,
-            'isAvailable': false, // Mechanics start as unavailable until approved
-            'createdAt': now.toIso8601String(),
-          });
-
-      // Create mechanic-specific document with approval workflow
-      await FirebaseFirestore.instance
-          .collection('mechanics')
-          .doc(mechanicId)
-          .set({
-            'garageName': garageName,
-            'specialization': specialization,
-            'yearsOfExperience': yearsOfExperience,
-            'rdbCertificateUrl': rdbCertificateUrl,
-            'rdbCertificateName': rdbCertificateName,
-            'approvalStatus': 'pending', // pending, approved, rejected
-            'rejectionReason': null,
-            'approvedAt': null,
-            'jobHistory': [],
-            'totalJobsCompleted': 0,
-            'averageRating': 0.0,
-            'serviceAreas': serviceAreas,
-            'createdAt': now.toIso8601String(),
-          });
-
-      // Add to approval queue for admin review
-      await FirebaseFirestore.instance
-          .collection('approval_queue')
-          .doc(mechanicId)
-          .set({
-            'mechanicId': mechanicId,
-            'displayName': fullName,
-            'phoneNumber': phoneNumber,
-            'garageName': garageName,
-            'specialization': specialization,
-            'yearsOfExperience': yearsOfExperience,
-            'rdbCertificateName': rdbCertificateName,
-            'approvalStatus': 'pending',
-            'createdAt': now.toIso8601String(),
-            'reviewedAt': null,
-            'reviewedBy': null,
-          });
 
       return mechanic;
     } catch (e) {

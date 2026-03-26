@@ -3,6 +3,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/auth/driver_registration_screen.dart';
 import '../screens/auth/mechanic_registration_screen.dart';
+import '../screens/auth/admin_registration_screen.dart';
 import '../screens/driver/driver_home_screen.dart';
 import '../screens/driver/new_request_screen.dart';
 import '../screens/driver/request_tracking_screen.dart';
@@ -24,6 +25,7 @@ class AppRoutes {
   static const String register = '/register';
   static const String driverRegistration = '/register/driver';
   static const String mechanicRegistration = '/register/mechanic';
+  static const String adminRegistration = '/register/admin';
   static const String driverHome = '/driver/home';
   static const String newRequest = '/driver/new_request';
   static const String requestTracking = '/driver/requests';
@@ -47,6 +49,8 @@ class AppRoutes {
         return _buildRoute(const DriverRegistrationScreen(), settings);
       case mechanicRegistration:
         return _buildRoute(const MechanicRegistrationScreen(), settings);
+      case adminRegistration:
+        return _buildRoute(const AdminRegistrationScreen(), settings);
       case driverHome:
         return _buildRoute(const DriverHomeScreen(), settings);
       case newRequest:

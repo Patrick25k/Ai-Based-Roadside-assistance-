@@ -32,6 +32,8 @@ dependencies:
   shared_preferences: ^2.3.4
   # Google Fonts
   google_fonts: ^6.2.1
+  # Google Maps (set Maps SDK API key in AndroidManifest + enable APIs in Cloud Console)
+  google_maps_flutter: ^2.10.0
 
 dev_dependencies:
   flutter_test:

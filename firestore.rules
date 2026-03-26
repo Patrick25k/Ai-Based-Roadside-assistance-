@@ -1,0 +1,103 @@
+rules_version = '2';
+
+// Starter rules for RoadAssist: documents use Firebase Auth uid as doc id where noted.
+// Deploy: firebase deploy --only firestore:rules  (from this directory, with Firebase CLI logged in)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function userData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && userData().role == 'admin';
+    }
+
+    // --- users/{uid} ---
+    // Admin self-registration: creating role "admin" requires registrationInviteToken
+    // to match (must stay in sync with lib/config/admin_registration_config.dart / ADMIN_INVITE).
+    match /users/{userId} {
+      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow create: if signedIn() && request.auth.uid == userId && (
+        request.resource.data.role != 'admin' ||
+        (
+          request.resource.data.role == 'admin' &&
+          request.resource.data.registrationInviteToken == 'roadside-admin-2024'
+        )
+      );
+      allow update: if signedIn() && (request.auth.uid == userId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // --- drivers/{uid} ---
+    match /drivers/{driverId} {
+      allow read: if signedIn() && (request.auth.uid == driverId || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == driverId;
+      allow delete: if isAdmin();
+    }
+
+    // --- mechanics/{uid} ---
+    match /mechanics/{mechanicId} {
+      allow read: if signedIn() && (request.auth.uid == mechanicId || isAdmin());
+      allow create: if signedIn() && request.auth.uid == mechanicId;
+      allow update: if signedIn() && (request.auth.uid == mechanicId || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // --- approval_queue/{mechanicId} ---
+    match /approval_queue/{queueId} {
+      allow read: if signedIn() && (
+        request.auth.uid == queueId ||
+        request.auth.uid == resource.data.mechanicId ||
+        isAdmin()
+      );
+      allow create: if signedIn()
+        && queueId == request.auth.uid
+        && request.resource.data.mechanicId == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // --- requests/{requestId} ---
+    match /requests/{requestId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.driverId == request.auth.uid;
+      // Driver, assigned mechanic, mechanic claiming (sets mechanicId), or admin
+      allow update: if signedIn() && (
+        resource.data.driverId == request.auth.uid ||
+        resource.data.mechanicId == request.auth.uid ||
+        request.resource.data.mechanicId == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // --- diagnoses/{id} ---
+    match /diagnoses/{diagnosisId} {
+      allow read: if signedIn() && (
+        resource.data.driverId == request.auth.uid || isAdmin()
+      );
+      allow create: if signedIn()
+        && request.resource.data.driverId == request.auth.uid;
+      allow update, delete: if signedIn() && (
+        resource.data.driverId == request.auth.uid || isAdmin()
+      );
+    }
+
+    // --- vehicles/{id} ---
+    match /vehicles/{vehicleId} {
+      allow read: if signedIn() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid;
+      allow update, delete: if signedIn()
+        && resource.data.ownerId == request.auth.uid;
+    }
+  }
+}

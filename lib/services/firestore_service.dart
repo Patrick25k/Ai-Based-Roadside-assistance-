@@ -27,6 +27,8 @@ class FirestoreService {
   static const String mechanicsCollection = 'mechanics';
   static const String approvalQueueCollection = 'approval_queue';
   static const String requestsCollection = 'requests';
+  static const String diagnosesCollection = 'diagnoses';
+  static const String vehiclesCollection = 'vehicles';
 
   // ─── AUTHENTICATION & USER MANAGEMENT ────────────────────────────
 
@@ -45,8 +47,8 @@ class FirestoreService {
   }
 
   /// Get all users (admin only)
-  Future<List<AppUser>> getAllUsers({UserRole? filterRole}) async {
-    if (_isDemoMode) return _demo.allDemoUsers;
+  Future<List<AppUser>> fetchAllUsers({UserRole? filterRole}) async {
+    if (_isDemoMode) return DemoDataService.allDemoUsers;
 
     try {
       Query query = _firestore.collection(usersCollection);
@@ -74,12 +76,17 @@ class FirestoreService {
 
       for (final doc in snapshot.docs) {
         try {
-          final driverData = doc.data() as Map<String, dynamic>;
+          final driverData =
+              Map<String, dynamic>.from(doc.data() as Map<dynamic, dynamic>);
           final userDoc =
               await _firestore.collection(usersCollection).doc(doc.id).get();
-          if (userDoc.exists) {
-            final userData = userDoc.data() as Map<String, dynamic>;
-            drivers.add(Driver.fromMap({...userData, ...driverData}));
+          if (userDoc.exists && userDoc.data() != null) {
+            final userData =
+                Map<String, dynamic>.from(userDoc.data()! as Map);
+            drivers.add(Driver.fromMap(
+              {...userData, ...driverData},
+              doc.id,
+            ));
           }
         } catch (_) {
           continue;
@@ -107,12 +114,17 @@ class FirestoreService {
 
       for (final doc in snapshot.docs) {
         try {
-          final mechanicData = doc.data() as Map<String, dynamic>;
+          final mechanicData =
+              Map<String, dynamic>.from(doc.data() as Map<dynamic, dynamic>);
           final userDoc =
               await _firestore.collection(usersCollection).doc(doc.id).get();
-          if (userDoc.exists) {
-            final userData = userDoc.data() as Map<String, dynamic>;
-            mechanics.add(Mechanic.fromMap({...userData, ...mechanicData}));
+          if (userDoc.exists && userDoc.data() != null) {
+            final userData =
+                Map<String, dynamic>.from(userDoc.data()! as Map);
+            mechanics.add(Mechanic.fromMap(
+              {...userData, ...mechanicData},
+              doc.id,
+            ));
           }
         } catch (_) {
           continue;
@@ -147,6 +159,9 @@ class FirestoreService {
 
   /// Watch pending mechanic approval queue (real-time updates)
   Stream<List<Map<String, dynamic>>> watchPendingApprovals() {
+    if (_isDemoMode) {
+      return Stream.value(<Map<String, dynamic>>[]);
+    }
     return _firestore
         .collection(approvalQueueCollection)
         .where('approvalStatus', isEqualTo: 'pending')
@@ -230,28 +245,79 @@ class FirestoreService {
 
   // ─── Assistance Requests ────────────────────────────────────────
 
+  Map<String, dynamic> _asMapData(Object? raw) {
+    if (raw == null) return {};
+    if (raw is Map<String, dynamic>) return raw;
+    return Map<String, dynamic>.from(raw as Map);
+  }
+
   /// Stream of requests for a specific driver.
   Stream<List<AssistanceRequest>> getDriverRequests(String driverId) {
     if (_isDemoMode) return _demo.getDriverRequests(driverId);
-    throw _firebaseNotReady();
+    return _firestore
+        .collection(requestsCollection)
+        .where('driverId', isEqualTo: driverId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map(
+              (d) => AssistanceRequest.fromMap(_asMapData(d.data()), d.id),
+            )
+            .toList());
   }
 
   /// Stream of all pending requests (for mechanics).
   Stream<List<AssistanceRequest>> getPendingRequests() {
     if (_isDemoMode) return _demo.getPendingRequests();
-    throw _firebaseNotReady();
+    return _firestore
+        .collection(requestsCollection)
+        .where('status', isEqualTo: RequestStatus.pending.name)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map(
+              (d) => AssistanceRequest.fromMap(_asMapData(d.data()), d.id),
+            )
+            .toList());
   }
 
   /// Stream of requests assigned to a specific mechanic.
   Stream<List<AssistanceRequest>> getMechanicRequests(String mechanicId) {
     if (_isDemoMode) return _demo.getMechanicRequests(mechanicId);
-    throw _firebaseNotReady();
+    return _firestore
+        .collection(requestsCollection)
+        .where('mechanicId', isEqualTo: mechanicId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map(
+              (d) => AssistanceRequest.fromMap(_asMapData(d.data()), d.id),
+            )
+            .toList());
+  }
+
+  /// All assistance requests (admin overview), newest first.
+  Stream<List<AssistanceRequest>> streamAllRequests({int limit = 25}) {
+    if (_isDemoMode) return _demo.streamAllRequests();
+    return _firestore
+        .collection(requestsCollection)
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map(
+              (d) => AssistanceRequest.fromMap(_asMapData(d.data()), d.id),
+            )
+            .toList());
   }
 
   /// Create a new assistance request.
   Future<String> createRequest(AssistanceRequest request) async {
     if (_isDemoMode) return _demo.createRequest(request);
-    throw _firebaseNotReady();
+    final ref = _firestore.collection(requestsCollection).doc();
+    final id = ref.id;
+    await ref.set(request.copyWith(id: id).toMap());
+    return id;
   }
 
   /// Update the status of a request.
@@ -264,7 +330,23 @@ class FirestoreService {
       return _demo.updateRequestStatus(requestId, status,
           mechanicId: mechanicId);
     }
-    throw _firebaseNotReady();
+    final now = DateTime.now().toIso8601String();
+    final updates = <String, dynamic>{
+      'status': status.name,
+    };
+    if (mechanicId != null) {
+      updates['mechanicId'] = mechanicId;
+    }
+    if (status == RequestStatus.accepted) {
+      updates['acceptedAt'] = now;
+    }
+    if (status == RequestStatus.inProgress) {
+      updates['startedAt'] = now;
+    }
+    if (status == RequestStatus.completed) {
+      updates['completedAt'] = now;
+    }
+    await _firestore.collection(requestsCollection).doc(requestId).update(updates);
   }
 
   // ─── Diagnoses ──────────────────────────────────────────────────
@@ -272,19 +354,35 @@ class FirestoreService {
   /// Stream of diagnoses for a specific driver.
   Stream<List<Diagnosis>> getDriverDiagnoses(String driverId) {
     if (_isDemoMode) return _demo.getDriverDiagnoses(driverId);
-    throw _firebaseNotReady();
+    return _firestore
+        .collection(diagnosesCollection)
+        .where('driverId', isEqualTo: driverId)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => Diagnosis.fromMap(_asMapData(d.data()), d.id))
+            .toList());
   }
 
   /// Stream of all diagnoses (admin view).
   Stream<List<Diagnosis>> getAllDiagnoses() {
     if (_isDemoMode) return _demo.getAllDiagnoses();
-    throw _firebaseNotReady();
+    return _firestore
+        .collection(diagnosesCollection)
+        .orderBy('createdAt', descending: true)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => Diagnosis.fromMap(_asMapData(d.data()), d.id))
+            .toList());
   }
 
   /// Save a diagnosis result.
   Future<String> saveDiagnosis(Diagnosis diagnosis) async {
     if (_isDemoMode) return _demo.saveDiagnosis(diagnosis);
-    throw _firebaseNotReady();
+    final ref = _firestore.collection(diagnosesCollection).doc();
+    final id = ref.id;
+    await ref.set(diagnosis.copyWith(id: id).toMap());
+    return id;
   }
 
   // ─── Vehicles ──────────────────────────────────────────────────
@@ -292,13 +390,22 @@ class FirestoreService {
   /// Stream of vehicles for a specific driver.
   Stream<List<Vehicle>> getDriverVehicles(String driverId) {
     if (_isDemoMode) return _demo.getDriverVehicles(driverId);
-    throw _firebaseNotReady();
+    return _firestore
+        .collection(vehiclesCollection)
+        .where('ownerId', isEqualTo: driverId)
+        .snapshots()
+        .map((snap) => snap.docs
+            .map((d) => Vehicle.fromMap(_asMapData(d.data()), d.id))
+            .toList());
   }
 
   /// Add a new vehicle.
   Future<String> addVehicle(Vehicle vehicle) async {
     if (_isDemoMode) return _demo.addVehicle(vehicle);
-    throw _firebaseNotReady();
+    final ref = _firestore.collection(vehiclesCollection).doc();
+    final id = ref.id;
+    await ref.set(vehicle.copyWith(id: id).toMap());
+    return id;
   }
 
   // ─── Service Providers ─────────────────────────────────────────
@@ -306,16 +413,15 @@ class FirestoreService {
   /// Stream of available service providers.
   Stream<List<ServiceProvider>> getAvailableProviders() {
     if (_isDemoMode) return _demo.getAvailableProviders();
-    throw _firebaseNotReady();
+    return Stream.value(
+      List<ServiceProvider>.from(DemoDataService.demoProviders),
+    ).asBroadcastStream();
   }
 
   /// Get nearest service providers.
   Future<List<ServiceProvider>> getNearestProviders(
     double latitude, double longitude, {int limit = 10}) async {
-    if (_isDemoMode) {
-      return _demo.getNearestProviders(latitude, longitude, limit: limit);
-    }
-    throw _firebaseNotReady();
+    return _demo.getNearestProviders(latitude, longitude, limit: limit);
   }
 
   // ─── Users (Admin) ─────────────────────────────────────────────
@@ -323,21 +429,69 @@ class FirestoreService {
   /// Stream of all users (admin dashboard).
   Stream<List<AppUser>> getAllUsers() {
     if (_isDemoMode) return _demo.getAllUsers();
-    throw _firebaseNotReady();
+    return _firestore.collection(usersCollection).snapshots().map((snapshot) {
+      return snapshot.docs
+          .map((doc) => AppUser.fromMap(_asMapData(doc.data()), doc.id))
+          .toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    });
   }
 
   /// Get dashboard statistics.
   Future<Map<String, int>> getDashboardStats() async {
     if (_isDemoMode) return _demo.getDashboardStats();
-    throw _firebaseNotReady();
+
+    try {
+      final usersSnap = await _firestore.collection(usersCollection).get();
+      var drivers = 0;
+      var mechanics = 0;
+      for (final doc in usersSnap.docs) {
+        final role = doc.data()['role'] as String?;
+        if (role == UserRole.driver.name) {
+          drivers++;
+        } else if (role == UserRole.mechanic.name) {
+          mechanics++;
+        }
+      }
+
+      var pendingApprovals = 0;
+      try {
+        final pend = await _firestore
+            .collection(approvalQueueCollection)
+            .where('approvalStatus', isEqualTo: 'pending')
+            .get();
+        pendingApprovals = pend.docs.length;
+      } catch (e) {
+        debugPrint('Pending approvals count error: $e');
+      }
+
+      var totalRequests = 0;
+      var totalDiagnoses = 0;
+      try {
+        totalRequests =
+            (await _firestore.collection(requestsCollection).get()).docs.length;
+      } catch (e) {
+        debugPrint('Requests count error: $e');
+      }
+      try {
+        totalDiagnoses =
+            (await _firestore.collection(diagnosesCollection).get()).docs.length;
+      } catch (e) {
+        debugPrint('Diagnoses count error: $e');
+      }
+
+      return {
+        'totalUsers': usersSnap.docs.length,
+        'drivers': drivers,
+        'mechanics': mechanics,
+        'totalRequests': totalRequests,
+        'totalDiagnoses': totalDiagnoses,
+        'pendingApprovals': pendingApprovals,
+      };
+    } catch (e) {
+      debugPrint('getDashboardStats error: $e');
+      rethrow;
+    }
   }
 
-  // ─── Helpers ───────────────────────────────────────────────────
-
-  UnimplementedError _firebaseNotReady() {
-    return UnimplementedError(
-      'Firebase not configured. Set useFirebase=true in main.dart '
-      'after adding your Firebase project credentials.',
-    );
-  }
 }

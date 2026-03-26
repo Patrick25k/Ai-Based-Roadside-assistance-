@@ -6,6 +6,8 @@ import '../../config/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../../services/firestore_service.dart';
 import '../../models/assistance_request_model.dart';
+import '../../models/mechanic_model.dart';
+import '../../models/user_model.dart';
 import '../../widgets/common_widgets.dart';
 
 /// Mechanic home screen with job queue and availability toggle.
@@ -19,6 +21,16 @@ class MechanicHomeScreen extends StatefulWidget {
 class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
   int _currentIndex = 0;
   bool _isAvailable = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final auth = Provider.of<AuthService>(context, listen: false);
+      if (!mounted) return;
+      setState(() => _isAvailable = auth.currentUser?.isAvailable ?? true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +48,20 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
                   : _buildProfileTab(auth),
         ),
       ),
+      floatingActionButton: _currentIndex == 0
+          ? FloatingActionButton.extended(
+              onPressed: () => setState(() => _currentIndex = 1),
+              backgroundColor: AppTheme.accentColor,
+              icon: const Icon(Icons.work_outline, color: Colors.white),
+              label: Text(
+                'My jobs',
+                style: GoogleFonts.inter(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            )
+          : null,
       bottomNavigationBar: _buildBottomNav(),
     );
   }
@@ -43,19 +69,72 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
   void _acceptRequest(AssistanceRequest req) async {
     final uid = Provider.of<AuthService>(context, listen: false).currentUser?.uid;
     if (uid == null) return;
-    await FirestoreService().updateRequestStatus(req.id, RequestStatus.accepted, mechanicId: uid);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Job accepted!'), backgroundColor: AppTheme.successColor));
+    try {
+      await FirestoreService().updateRequestStatus(
+        req.id,
+        RequestStatus.accepted,
+        mechanicId: uid,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Job accepted!'),
+          backgroundColor: AppTheme.successColor,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Accept failed: $e'),
+          backgroundColor: AppTheme.errorColor,
+        ),
+      );
+    }
   }
 
   void _declineRequest(AssistanceRequest req) async {
-    await FirestoreService().updateRequestStatus(req.id, RequestStatus.cancelled);
+    try {
+      await FirestoreService().updateRequestStatus(req.id, RequestStatus.cancelled);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Decline failed: $e'),
+          backgroundColor: AppTheme.errorColor,
+        ),
+      );
+    }
   }
   
+  void _startJob(AssistanceRequest req) async {
+    try {
+      await FirestoreService().updateRequestStatus(req.id, RequestStatus.inProgress);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Started — you are on the way'), backgroundColor: AppTheme.successColor),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update job: $e'), backgroundColor: AppTheme.errorColor),
+      );
+    }
+  }
+
   void _completeJob(AssistanceRequest req) async {
-    await FirestoreService().updateRequestStatus(req.id, RequestStatus.completed);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Job marked as completed!'), backgroundColor: AppTheme.successColor));
+    try {
+      await FirestoreService().updateRequestStatus(req.id, RequestStatus.completed);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Job marked as completed!'), backgroundColor: AppTheme.successColor),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not complete: $e'), backgroundColor: AppTheme.errorColor),
+      );
+    }
   }
 
   Widget _buildDashboard(String name) {
@@ -182,20 +261,24 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: StatCard(
-                            title: 'Active Jobs',
-                            value: '$active',
-                            icon: Icons.work_outline,
-                            color: AppTheme.primaryColor,
+                          child: _statTap(
+                            child: StatCard(
+                              title: 'Active Jobs',
+                              value: '$active',
+                              icon: Icons.work_outline,
+                              color: AppTheme.primaryColor,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: StatCard(
-                            title: 'Completed',
-                            value: '$completed',
-                            icon: Icons.check_circle_outline,
-                            color: AppTheme.successColor,
+                          child: _statTap(
+                            child: StatCard(
+                              title: 'Completed',
+                              value: '$completed',
+                              icon: Icons.check_circle_outline,
+                              color: AppTheme.successColor,
+                            ),
                           ),
                         ),
                       ],
@@ -204,23 +287,38 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
                     Row(
                       children: [
                         Expanded(
-                          child: StatCard(
-                            title: 'Rating',
-                            value: '4.8',
-                            icon: Icons.star_outline,
-                            color: AppTheme.warningColor,
+                          child: _statTap(
+                            child: StatCard(
+                              title: 'Rating',
+                              value: '4.8',
+                              icon: Icons.star_outline,
+                              color: AppTheme.warningColor,
+                            ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: StatCard(
-                            title: 'Earnings',
-                            value: '\$${completed * 45}',
-                            icon: Icons.attach_money,
-                            color: AppTheme.accentColor,
+                          child: _statTap(
+                            child: StatCard(
+                              title: 'Earnings',
+                              value: '\$${completed * 45}',
+                              icon: Icons.attach_money,
+                              color: AppTheme.accentColor,
+                            ),
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            Navigator.pushNamed(context, AppRoutes.jobBoard),
+                        icon: const Icon(Icons.dashboard_customize_outlined, size: 18),
+                        label: const Text('Open job board'),
+                        style: TextButton.styleFrom(foregroundColor: AppTheme.primaryLight),
+                      ),
                     ),
                   ],
                 );
@@ -228,14 +326,25 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
             ),
           const SizedBox(height: 24),
 
-          // Pending requests
-          Text(
-            'Pending Requests',
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: Colors.white,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Pending requests',
+                style: GoogleFonts.inter(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+              TextButton(
+                onPressed: () => setState(() => _currentIndex = 1),
+                child: Text(
+                  'My jobs',
+                  style: GoogleFonts.inter(color: AppTheme.primaryLight, fontSize: 13),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           StreamBuilder<List<AssistanceRequest>>(
@@ -245,7 +354,13 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
                 return const Center(child: CircularProgressIndicator());
               }
               final allPending = snapshot.data ?? [];
-              final pendingForMe = allPending.where((r) => r.mechanicId == null || r.mechanicId == uid).toList();
+              final pendingForMe = allPending
+                  .where(
+                    (r) =>
+                        r.status == RequestStatus.pending &&
+                        (r.mechanicId == null || r.mechanicId!.isEmpty),
+                  )
+                  .toList();
               
               if (pendingForMe.isEmpty) {
                 return _buildEmptyState(
@@ -366,14 +481,26 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
                           const SizedBox(height: 12),
                           Text(req.description, 
                               style: GoogleFonts.inter(color: Colors.white, fontSize: 14)),
-                          if (req.status == RequestStatus.accepted || req.status == RequestStatus.inProgress) ...[
-                            const SizedBox(height: 16),
+                          if (req.status == RequestStatus.accepted) ...[
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () => _startJob(req),
+                                icon: const Icon(Icons.directions_car, size: 18),
+                                label: const Text('Start job (on the way)'),
+                                style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primaryColor),
+                              ),
+                            ),
+                          ],
+                          if (req.status == RequestStatus.inProgress) ...[
+                            const SizedBox(height: 12),
                             SizedBox(
                               width: double.infinity,
                               child: ElevatedButton.icon(
                                 onPressed: () => _completeJob(req),
                                 icon: const Icon(Icons.check_circle_outline, size: 18),
-                                label: const Text('Mark as Completed'),
+                                label: const Text('Mark as completed'),
                                 style: ElevatedButton.styleFrom(backgroundColor: AppTheme.successColor),
                               ),
                             ),
@@ -434,10 +561,35 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
             icon: Icons.build,
           ),
           const SizedBox(height: 32),
-          _buildSettingsItem(Icons.store, 'Business Profile'),
-          _buildSettingsItem(Icons.location_on, 'Service Area'),
-          _buildSettingsItem(Icons.payment, 'Payment Settings'),
-          _buildSettingsItem(Icons.settings, 'App Settings'),
+          _buildSettingsItem(
+            Icons.store,
+            'Business profile',
+            onTap: () => _showBusinessProfile(context, user),
+          ),
+          _buildSettingsItem(
+            Icons.location_on,
+            'Service area',
+            onTap: () => _showInfoDialog(
+              'Service area',
+              'Service radius and coverage areas will be configurable here.',
+            ),
+          ),
+          _buildSettingsItem(
+            Icons.payment,
+            'Payment settings',
+            onTap: () => _showInfoDialog(
+              'Payments',
+              'Payout and payout methods will be configured here.',
+            ),
+          ),
+          _buildSettingsItem(
+            Icons.settings,
+            'App settings',
+            onTap: () => _showInfoDialog(
+              'App settings',
+              'Notifications and preferences will be available here.',
+            ),
+          ),
           const SizedBox(height: 24),
           GlassCard(
             child: ListTile(
@@ -499,12 +651,85 @@ class _MechanicHomeScreenState extends State<MechanicHomeScreen> {
     );
   }
 
-  Widget _buildSettingsItem(IconData icon, String label) {
+  void _showBusinessProfile(BuildContext context, AppUser? user) {
+    if (user is Mechanic) {
+      final m = user;
+      showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Business profile'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Garage: ${m.garageName}', style: GoogleFonts.inter()),
+                const SizedBox(height: 8),
+                Text('Specialization: ${m.specialization}', style: GoogleFonts.inter()),
+                const SizedBox(height: 8),
+                Text('Experience: ${m.yearsOfExperience} years', style: GoogleFonts.inter()),
+                const SizedBox(height: 8),
+                Text('Email: ${m.email}', style: GoogleFonts.inter()),
+                const SizedBox(height: 8),
+                Text('Phone: ${m.phoneNumber}', style: GoogleFonts.inter()),
+                const SizedBox(height: 8),
+                Text(
+                  'Status: ${m.approvalStatus.name}',
+                  style: GoogleFonts.inter(color: AppTheme.textMuted, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    _showInfoDialog(
+      'Business profile',
+      'Workshop details appear when you are signed in as a mechanic.',
+    );
+  }
+
+  void _showInfoDialog(String title, String body) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statTap({required Widget child}) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () => setState(() => _currentIndex = 1),
+        borderRadius: BorderRadius.circular(16),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildSettingsItem(IconData icon, String label, {VoidCallback? onTap}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: GlassCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         child: ListTile(
+          onTap: onTap,
           leading: Icon(icon, color: AppTheme.primaryLight),
           title: Text(label,
               style: GoogleFonts.inter(color: Colors.white, fontSize: 15)),

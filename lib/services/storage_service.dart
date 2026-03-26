@@ -23,8 +23,7 @@ class StorageService {
           .child(mechanicId)
           .child(fileName);
 
-      // Upload file
-      final uploadTask = await certificateRef.putFile(
+      await certificateRef.putFile(
         certificateFile,
         SettableMetadata(
           contentType: 'application/pdf',
